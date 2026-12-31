@@ -11,14 +11,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/tag/v1.0.0"><img alt="v1.0.0" src="https://img.shields.io/badge/release-v1.0.0-087f83?style=flat-square"></a>
+  <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/tag/v1.1.0"><img alt="v1.1.0" src="https://img.shields.io/badge/release-v1.1.0-087f83?style=flat-square"></a>
   <img alt="Windows 10 / 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078d4?style=flat-square">
   <img alt=".NET Framework 4.8" src="https://img.shields.io/badge/.NET%20Framework-4.8-6549a5?style=flat-square">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-248653?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.0.0/UsbQuickEject-v1.0.0-win-x64-portable.zip"><strong>下载绿色便携版</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.1.0/UsbQuickEject-v1.1.0-win-x64-portable.zip"><strong>下载绿色便携版</strong></a> &nbsp; · &nbsp;
   <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/latest">更新日志</a> &nbsp; · &nbsp;
   <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/issues/new">反馈问题</a> &nbsp; · &nbsp;
   <a href="CONTRIBUTING.md">参与开发</a>
@@ -37,21 +37,31 @@
 
 ## 第一次使用
 
-1. **解压到本机硬盘。** 下载 [Windows x64 便携包](https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.0.0/UsbQuickEject-v1.0.0-win-x64-portable.zip)，双击 `UsbQuickEject.exe`。不要从准备弹出的盘里运行它。
+1. **解压到本机硬盘。** 下载 [Windows x64 便携包](https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.1.0/UsbQuickEject-v1.1.0-win-x64-portable.zip)，双击 `UsbQuickEject.exe`。不要从准备弹出的盘里运行它。
 2. **从托盘选盘。** 接入 U 盘或移动硬盘，点任务栏里的蓝绿色弹出图标，核对盘符和型号，选择「解除占用并弹出」。
-3. **等到提示「已安全弹出」再拔线。** 如果占用只是暂时的，程序会在约 3 秒内自动重试 3 次。
+3. **等到提示「已安全弹出」再拔线。** 如果占用只是暂时的，程序会自动重试，最多 3 次。
 
 没有合适的 USB 盘时，图标会隐藏。再次双击同一个程序就能打开菜单，包括在没有插盘的时候。
 
+## 弹出前自动保存
+
+> [!IMPORTANT]
+> 从 v1.1.0 起，点击弹出会把目标盘上可识别的 WPS 和 Microsoft Office 文档的修改**写回原文件**。如需保留旧版，请先另存副本。
+
+1. 仅检查已打开、位于目标卷的 WPS 和 Microsoft Office 文档、工作簿及演示文稿。先保存修改，再逐份复核保存状态并关闭，不退出整个办公软件。
+2. 遇到只读文件有修改、保存失败、取消关闭或无法确认保存成功时，暂停弹出。请处理应用内的提示后重试。
+3. 其他普通桌面应用连续阻止弹出时，核对进程、启动时间和设备后，尝试正常关闭窗口。请留意保存提示。没有通用接口能替所有软件保存内容。
+4. 只有 Windows 确认安全移除后才提示可以拔线。无法确认的占用不会触发自动强制结束。
+
 ## Windows 提示设备正在使用，怎么办？
 
-比如你从 U 盘打开了 Excel 表格，窗口关掉了，后台程序还在访问文件。UsbQuickEject 会先请求 Windows 正常弹出。如果失败，它会尝试让正在浏览该盘的资源管理器窗口返回「此电脑」，然后重试。
+比如你从 U 盘打开了 Excel 表格，窗口关掉了，后台程序还在访问文件。UsbQuickEject 会请求 Windows 正常弹出。如果失败，它会尝试让正在浏览该盘的资源管理器窗口返回「此电脑」，然后重试。
 
-如果仍然弹不出来，请看窗口列出的程序名和 PID（进程编号）。
+如果仍然弹不出来，请看窗口列出的程序名和 PID（进程编号）。WPS 和 Microsoft Office 的主进程只显示提示，避免误关其他盘上的文档。
 
 | 窗口里看到的情况 | 建议操作 |
 | --- | --- |
-| 列出了你认识的应用 | 保存文件，选中应用，点「关闭应用并重试」。如果应用弹出保存提示，先处理提示。 |
+| 列出了可以关闭的应用 | 保存文件，选中应用，点「关闭应用并重试」。如果应用弹出保存提示，先处理提示。 |
 | 只有「仅提示」的进程，或没列出应用 | 等复制、同步或扫描完成，关闭相关文件，再点「重试」。 |
 | 应用无响应 | 确认文件已保存、磁盘写入已结束，再考虑「强制结束」。 |
 
@@ -61,7 +71,7 @@
 <details>
 <summary>为什么有时查不到占用程序？</summary>
 
-程序只读取本次弹出失败时与该设备匹配的 Windows 系统日志（Kernel-PnP 事件 225）。Windows 没有记录具体进程时，程序不会猜测。系统进程和部分受保护的应用仅供查看。
+进程列表只采用本次弹出失败时与该设备匹配的 Windows 系统日志（Kernel-PnP 事件 225）。Windows 没有记录具体进程时，程序不会猜测。系统进程和部分受保护的应用仅供查看。
 
 </details>
 
@@ -90,10 +100,10 @@
 - Windows 10 / 11 x64，.NET Framework 4.8 或更高的 4.x 版本。当前软件界面为简体中文。
 - 支持 USBSTOR 或 UASPStor 驱动下有盘符、可单独移除的 USB 磁盘。系统盘、启动盘、同一磁盘有多个盘符或无法区分的组合设备会被拒绝。
 - 右键菜单会隐藏启用时已知的内置磁盘。新接入的其他磁盘也可能出现菜单，执行前仍会核对总线、设备和卷标识。
-- 程序未附带数字签名。可在下载目录运行下面的命令，与 [SHA256SUMS.txt](https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.0.0/SHA256SUMS.txt) 中对应文件的校验值比对。
+- 程序未附带数字签名。可在下载目录运行下面的命令，与 [SHA256SUMS.txt](https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.1.0/SHA256SUMS.txt) 中对应文件的校验值比对。
 
 ```powershell
-Get-FileHash .\UsbQuickEject-v1.0.0-win-x64-portable.zip -Algorithm SHA256
+Get-FileHash .\UsbQuickEject-v1.1.0-win-x64-portable.zip -Algorithm SHA256
 ```
 
 </details>

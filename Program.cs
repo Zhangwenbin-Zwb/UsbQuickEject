@@ -8,7 +8,7 @@ internal sealed partial class EjectWindow : Form
 {
     readonly string root;
     Device disk;
-    bool busy;
+    bool busy, saveBlocked;
 
     [STAThread]
     static int Main(string[] args)
@@ -61,8 +61,9 @@ internal sealed partial class EjectWindow : Form
     {
         if (busy) return;
         busy = true;
-        title.Text = "正在弹出 " + root[0] + " 盘";
-        info.Text = "正在检查文件占用，请勿拔出设备。";
+        saveBlocked = false;
+        title.Text = "正在检查 " + root[0] + " 盘的文档";
+        info.Text = "保存并关闭文档后再弹出，请勿拔线。";
         SetLayout(false);
         if (SystemInformation.UIEffectsEnabled) motion.Start();
         var worker = new Thread(delegate()
@@ -99,34 +100,72 @@ internal sealed partial class EjectWindow : Form
         return new List<Occupant>();
     }
 
+    void Status(string text, string detail)
+    {
+        BeginInvoke(new Action(delegate { title.Text = text; info.Text = detail; }));
+    }
+
     List<Occupant> Attempt(Occupant selected, bool force)
     {
-        DateTime since = DateTime.UtcNow;
+        disk.Validate();
+        int count;
+        try
+        {
+            count = OfficeFiles.Prepare(root, disk.ValidateFile);
+        }
+        catch (Exception ex)
+        {
+            saveBlocked = true;
+            disk.LastError = ex is InvalidOperationException ? ex.Message :
+                "文档应用未能确认保存或关闭。请检查保存提示后重试。";
+            return new List<Occupant>();
+        }
+
+        string progress = "正在安全弹出 " + root[0] + " 盘";
+        Status(progress, count > 0 ? "已确认保存并关闭 " + count + " 份文档，请勿拔线。" : "请勿拔出设备。");
+        DateTime first = DateTime.UtcNow;
         if (disk.Eject()) return null;
         disk.Validate();
         try { Occupant.LeaveExplorer(root); }
         catch (System.Runtime.InteropServices.COMException) { }
 
-        // 先重试弹出。只在新事件仍明确指向用户所选进程时才发送退出请求。
+        Thread.Sleep(500);
+        var previous = Blockers(first);
         if (selected != null)
         {
-            Thread.Sleep(400);
-            foreach (var app in Blockers(since))
+            // 手动操作也要从本次新事件重新核实对象，不采信历史列表。
+            var current = previous.Find(selected.SameProcess);
+            if (current != null)
             {
-                if (app.Pid != selected.Pid || app.Start != selected.Start) continue;
                 disk.Validate();
-                app.Release(force);
-                break;
+                current.Release(force);
             }
         }
-        foreach (int pause in new[] { 450, 1000, 1500 })
+
+        var requested = new HashSet<int>();
+        int[] delays = { 200, 600, 1200 };
+        for (int retryIndex = 0; retryIndex < delays.Length; retryIndex++)
         {
-            Thread.Sleep(pause);
-            since = DateTime.UtcNow;
+            Thread.Sleep(delays[retryIndex]);
+            DateTime since = DateTime.UtcNow;
             if (disk.Eject()) return null;
+            Thread.Sleep(500);
+            var current = Blockers(since);
+            if (selected == null && retryIndex < delays.Length - 1)
+            {
+                foreach (var app in current)
+                {
+                    if (!app.CanRequestExit(previous.Find(app.SameProcess)) || !requested.Add(app.Pid)) continue;
+                    disk.Validate();
+                    Status("正在请求应用退出", "如有保存提示，请先在 " + app.Name + " 中处理。");
+                    app.Release(false);
+                }
+            }
+            previous = current;
         }
-        Thread.Sleep(450);
-        return Blockers(since);
+        // 事件日志可能晚于弹出请求到达。仅用于展示，操作前仍需本轮新证据。
+        if (previous.Count != 0) return previous;
+        return Blockers(first);
     }
 
     void Complete(List<Occupant> items)
@@ -142,7 +181,7 @@ internal sealed partial class EjectWindow : Form
             return;
         }
 
-        title.Text = "暂时无法弹出 " + root[0] + " 盘";
+        title.Text = saveBlocked ? "文档尚未安全关闭" : "暂时无法弹出 " + root[0] + " 盘";
         info.Text = disk.Model + "  ·  请勿拔出设备";
         reason.Text = disk.LastError;
         apps.Items.Clear();
@@ -150,6 +189,9 @@ internal sealed partial class EjectWindow : Form
         foreach (var item in items) apps.Items.Add(item);
         if (items.Count == 1) apps.SelectedIndex = 0;
         SetLayout(true);
+        if (saveBlocked) hint.Text = "请保存并关闭目标盘上的文件，再点“重试”。";
+        else if (items.Exists(o => o.DocumentHost))
+            hint.Text = "请检查文档的保存提示。为保护其他文件，不会结束办公软件。";
         Activate();
         retry.Focus();
     }

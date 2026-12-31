@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $compiler = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (!(Test-Path -LiteralPath $compiler)) { throw '需要 64 位 Windows 和 .NET Framework 4.8 编译工具。' }
-$src = @('AssemblyInfo.cs','Device.cs','Integration.cs','Occupants.cs','Program.cs','Tray.cs','WindowStyle.cs')
+$src = @('AssemblyInfo.cs','Device.cs','OfficeFiles.cs','Integration.cs','Occupants.cs','Program.cs','Tray.cs','WindowStyle.cs')
 $files = $src + @('app.manifest','UsbQuickEject.ico','Test.cs','Test.ps1','Build.ps1',
                   '.gitattributes','.gitignore','README.md','README.en.md','Usage.txt','LICENSE',
                   'Banner.svg','Tray.png','Busy.png','Preview.png',

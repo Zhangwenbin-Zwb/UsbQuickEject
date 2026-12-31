@@ -82,6 +82,94 @@ internal static class Tests
         finally { hive.DeleteSubKeyTree(test, false); }
     }
 
+    // 用替身记录调用顺序，常规测试绝不接管真实 Office 会话。
+    internal sealed class FakeDocument
+    {
+        public string FullName { get; set; }
+        public bool Saved { get; set; }
+        public bool ReadOnly { get; set; }
+        public FakeDocument Application { get { return this; } }
+        public int BackgroundSavingStatus { get { return 0; } }
+        internal bool RefuseSave, Closed;
+        internal int Saves;
+        internal Action BeforeClose;
+        public void Save() { Saves++; Saved = !RefuseSave; }
+        public void Close()
+        {
+            if (BeforeClose != null) BeforeClose();
+            if (!Saved) throw new Exception("Tried to discard changes");
+            Closed = true;
+        }
+    }
+
+    static void TestSaveFirst()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "UsbQuickEject-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string root = folder + Path.DirectorySeparatorChar;
+        string word = Path.Combine(root, "document.docx"), sheet = Path.Combine(root, "sheet.xlsx");
+        Action<string> validate = file => {
+            if (file != word && file != sheet) throw new Exception("Wrong drive");
+        };
+        try
+        {
+            File.WriteAllText(word, "sample");
+            File.WriteAllText(sheet, "sample");
+            var a = new FakeDocument { FullName = word };
+            var b = new FakeDocument { FullName = sheet };
+            var other = new FakeDocument { FullName = folder + "-elsewhere\\other.docx" };
+            a.BeforeClose = () => Check(b.Saved, "all saves before any close");
+            int count = OfficeFiles.SaveAndClose(new object[] { a, b, other }, root, validate);
+            Check(count == 2 && a.Closed && b.Closed && a.Saves == 1 && b.Saves == 1, "save then close");
+            Check(!other.Closed && other.Saves == 0, "unrelated file untouched");
+            Check(!OfficeFiles.OnTarget(root, root + @"..\other.docx"), "reject parent traversal");
+            var clean = new FakeDocument { FullName = word, Saved = true, ReadOnly = true };
+            OfficeFiles.SaveAndClose(new object[] { clean }, root, validate);
+            Check(clean.Closed && clean.Saves == 0, "clean files are never rewritten");
+            var pending = new FakeDocument { FullName = word };
+            var blocked = new FakeDocument { FullName = sheet, ReadOnly = true };
+            Check(Rejects<InvalidOperationException>(() =>
+                OfficeFiles.SaveAndClose(new object[] { pending, blocked }, root, validate))
+                && blocked.Saves == 0 && !blocked.Closed && !pending.Closed, "read-only unsaved file blocks close");
+            blocked.ReadOnly = false;
+            blocked.RefuseSave = true;
+            Check(Rejects<InvalidOperationException>(() =>
+                OfficeFiles.SaveAndClose(new object[] { blocked }, root, validate))
+                && blocked.Saves == 1 && !blocked.Closed, "cancelled save keeps file open");
+            var changing = new FakeDocument { FullName = word, Saved = true };
+            int checks = 0;
+            Check(Rejects<InvalidOperationException>(() =>
+                OfficeFiles.SaveAndClose(new object[] { changing }, root, file => {
+                    if (++checks == 2) changing.Saved = false;
+                })) && !changing.Closed, "detect edits made after saving");
+            var swapped = new FakeDocument { FullName = word };
+            Check(Rejects<InvalidOperationException>(() =>
+                OfficeFiles.SaveAndClose(new object[] { swapped }, root, file => { throw new InvalidOperationException(); }))
+                && swapped.Saves == 0 && !swapped.Closed, "validate volume before writing");
+            File.Delete(word);
+            Check(Rejects<InvalidOperationException>(() =>
+                OfficeFiles.SaveAndClose(new object[] { swapped }, root, validate)) &&
+                swapped.Saves == 0 && !swapped.Closed, "never recreate missing document");
+        }
+        finally
+        {
+            File.Delete(word);
+            File.Delete(sheet);
+            Directory.Delete(folder, false);
+        }
+
+        var start = DateTime.UtcNow;
+        var app = new Occupant { Pid = 321, Name = "viewer.exe", Start = start, CanClose = true, CanEnd = true };
+        var prior = new Occupant { Pid = 321, Name = "viewer.exe", Start = start };
+        Check(app.CanRequestExit(prior) && !app.CanRequestExit(null), "requires consecutive vetoes");
+        prior.Start = start.AddSeconds(-1);
+        Check(!app.CanRequestExit(prior), "ignore reused PID");
+        app.Name = "wps.exe";
+        Check(!app.CanRequestExit(app) && !app.Release(true), "never kill WPS host");
+        app.Name = "POWERPNT.EXE";
+        Check(!app.CanRequestExit(app), "never auto-close shared Office process");
+    }
+
     // 只读验证。可选参数为一个实际 USB 盘符，不发送弹出请求，不关闭进程。
     [STAThread]
     static void Main(string[] args)
@@ -98,6 +186,7 @@ internal static class Tests
         Check(Rejects<InvalidOperationException>(() => Device.Open(system)), "reject system disk");
         TestDetection();
         TestPortable();
+        TestSaveFirst();
         var drives = Tray.FindDevices();
         Check(!drives.Any(d => d.Root == system), "tray excludes system disk");
         using (var icon = Tray.MakeIcon()) Check(icon.Handle != IntPtr.Zero, "tray icon");

@@ -55,7 +55,7 @@ internal sealed class Occupant
                         var item = new Occupant { Pid = pid, Name = name };
                         result.Add(item);
                         item.Start = process.StartTime.ToUniversalTime();
-                        if (item.Start > since || !item.Allowed(process)) continue;
+                        if (item.Start > since || item.DocumentHost || !item.Allowed(process)) continue;
                         item.CanClose = process.MainWindowHandle != IntPtr.Zero;
                         item.CanEnd = true;
                     }
@@ -84,16 +84,50 @@ internal sealed class Occupant
                && !String.Equals(p.ProcessName, "explorer", StringComparison.OrdinalIgnoreCase);
     }
 
-    // 仅在用户点名选择、再次弹出仍报告同一进程后执行。持有进程对象并核对创建时间以防 PID 重用。
-    internal void Release(bool force)
+    internal bool DocumentHost
     {
-        if (!CanEnd || (!force && !CanClose)) return;
-        using (var p = Process.GetProcessById(Pid))
+        get
         {
-            if (!Allowed(p) || p.StartTime.ToUniversalTime() != Start) return;
-            if (force) p.Kill();
-            else p.CloseMainWindow();
+            switch (Path.GetFileNameWithoutExtension(Name).ToLowerInvariant())
+            {
+                case "wps": case "et": case "wpp": case "wpspdf":
+                case "winword": case "excel": case "powerpnt": return true;
+                default: return false;
+            }
         }
+    }
+
+    internal bool SameProcess(Occupant other)
+    {
+        return other != null && Pid == other.Pid && Start != default(DateTime) && Start == other.Start
+            && String.Equals(Name, other.Name, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // 仅对连续两次阻止同一设备的普通桌面应用发送一次关闭请求。
+    // Office 宿主可能同时打开其他磁盘的文档，禁止结束整个宿主。
+    internal bool CanRequestExit(Occupant previous)
+    {
+        return SameProcess(previous) && !DocumentHost && CanClose && CanEnd;
+    }
+
+    internal bool Release(bool force)
+    {
+        if (!CanEnd || DocumentHost || (!force && !CanClose)) return false;
+        try
+        {
+            using (var p = Process.GetProcessById(Pid))
+            {
+                if (!Allowed(p) || p.StartTime.ToUniversalTime() != Start ||
+                    !String.Equals(p.ProcessName, Path.GetFileNameWithoutExtension(Name), StringComparison.OrdinalIgnoreCase))
+                    return false;
+                if (!force) return p.CloseMainWindow();
+                p.Kill();
+                return true;
+            }
+        }
+        catch (ArgumentException) { return false; }
+        catch (InvalidOperationException) { return false; }
+        catch (System.ComponentModel.Win32Exception) { return false; }
     }
 
     internal static bool OnDrive(string root, string path)

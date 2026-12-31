@@ -11,14 +11,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/tag/v1.0.0"><img alt="v1.0.0" src="https://img.shields.io/badge/release-v1.0.0-087f83?style=flat-square"></a>
+  <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/tag/v1.1.0"><img alt="v1.1.0" src="https://img.shields.io/badge/release-v1.1.0-087f83?style=flat-square"></a>
   <img alt="Windows 10 / 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078d4?style=flat-square">
   <img alt=".NET Framework 4.8" src="https://img.shields.io/badge/.NET%20Framework-4.8-6549a5?style=flat-square">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-248653?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.0.0/UsbQuickEject-v1.0.0-win-x64-portable.zip"><strong>Download portable ZIP</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.1.0/UsbQuickEject-v1.1.0-win-x64-portable.zip"><strong>Download portable ZIP</strong></a> &nbsp; · &nbsp;
   <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/latest">Release notes</a> &nbsp; · &nbsp;
   <a href="https://github.com/Zhangwenbin-Zwb/UsbQuickEject/issues/new">Report a bug</a> &nbsp; · &nbsp;
   <a href="CONTRIBUTING.en.md">Contribute</a>
@@ -37,21 +37,31 @@
 
 ## Quick start
 
-1. **Extract the [Windows x64 ZIP](https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.0.0/UsbQuickEject-v1.0.0-win-x64-portable.zip) to an internal drive.** Run `UsbQuickEject.exe`. Keep it off the drive you plan to eject.
+1. **Extract the [Windows x64 ZIP](https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.1.0/UsbQuickEject-v1.1.0-win-x64-portable.zip) to an internal drive.** Run `UsbQuickEject.exe`. Keep it off the drive you plan to eject.
 2. **Pick the drive.** Connect your USB flash drive or external disk. Click the teal eject icon in the Windows system tray, check the drive letter and model, then choose **解除占用并弹出** (release and eject).
-3. **Wait for 已安全弹出 (safely ejected) before unplugging.** If the drive is briefly busy, the app retries up to three times over about three seconds.
+3. **Wait for 已安全弹出 (safely ejected) before unplugging.** If the drive is briefly busy, the app retries up to three times before showing a list of blockers.
 
 The app’s interface is currently in Simplified Chinese. This guide includes the labels you’ll see on screen. The icon hides when no supported drive is connected. Run the same executable again to open the menu even when the icon is hidden.
 
+## Save before ejecting
+
+> [!IMPORTANT]
+> Starting with v1.1.0, ejecting a drive **writes edits back to the original files** for supported WPS and Microsoft Office documents on that drive. Save a separate copy first if you need the previous version.
+
+1. The app looks for open WPS and Microsoft Office documents, workbooks and presentations on the target volume. It saves changes, checks the saved state and closes those files without quitting the entire suite.
+2. Ejection pauses if a modified document is read-only, a save fails, a close is canceled or the saved state cannot be verified. Resolve any prompts in the app before retrying.
+3. For other desktop apps that repeatedly block removal, the tool verifies the process, start time and device, then requests a normal window close. Watch for save prompts. There is no universal save interface for all apps.
+4. Wait for Windows to confirm removal before disconnecting. The tool does not automatically terminate an application when its data cannot be verified.
+
 ## What if Windows says the device is in use?
 
-An app such as Excel may still have a file open after you close its window. UsbQuickEject first asks Windows to eject the drive normally. If that fails, it tries to move File Explorer windows browsing that drive back to **This PC**, then retries.
+An app such as Excel may still have a file open after you close its window. UsbQuickEject asks Windows to eject the drive normally. If that fails, it tries to move File Explorer windows browsing that drive back to **This PC**, then retries.
 
-If the drive is still busy, look for an app name and process ID (PID) in the dialog.
+If the drive is still busy, look for an app name and process ID (PID) in the dialog. WPS and Microsoft Office host processes are listed for information only to protect documents on other drives.
 
 | What you see | What to do |
 | --- | --- |
-| An app you recognize | Save your work, select the app and choose **关闭应用并重试** (close app and retry). Respond to any save prompts. |
+| An app you can close | Save your work, select the app and choose **关闭应用并重试** (close app and retry). Respond to any save prompts. |
 | Only **仅提示** (view only) entries, or no apps listed | Wait for transfers, sync jobs or scans to finish. Close any related files and choose **重试** (retry). |
 | An unresponsive app | Consider **强制结束** (end task) only after saving your work and checking that writes have finished. |
 
@@ -90,10 +100,10 @@ To upgrade in place, select **退出托盘** (exit) and replace the executable. 
 - Windows 10 or 11 x64 with .NET Framework 4.8 or a later 4.x release.
 - The app supports individually removable USB disks with a drive letter using USBSTOR or UASPStor. It rejects system and boot disks, disks with multiple drive letters, and devices it cannot isolate safely.
 - Enabling the context menu hides known internal drives. Other drives added later may still show the command. The app checks the bus, device and volume before ejection.
-- The executable is unsigned. Run the command below in your downloads folder and compare the result with the matching entry in [SHA256SUMS.txt](https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.0.0/SHA256SUMS.txt).
+- The executable is unsigned. Run the command below in your downloads folder and compare the result with the matching entry in [SHA256SUMS.txt](https://github.com/Zhangwenbin-Zwb/UsbQuickEject/releases/download/v1.1.0/SHA256SUMS.txt).
 
 ```powershell
-Get-FileHash .\UsbQuickEject-v1.0.0-win-x64-portable.zip -Algorithm SHA256
+Get-FileHash .\UsbQuickEject-v1.1.0-win-x64-portable.zip -Algorithm SHA256
 ```
 
 </details>

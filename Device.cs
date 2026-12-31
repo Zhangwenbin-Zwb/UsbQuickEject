@@ -16,6 +16,8 @@ internal sealed class Device
     [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
     static extern SafeFileHandle CreateFile(string path, uint access, uint share, IntPtr security,
                                            uint creation, uint flags, IntPtr template);
+    [DllImport("kernel32.dll", CharSet=CharSet.Unicode)]
+    static extern uint GetFinalPathNameByHandle(SafeFileHandle h, StringBuilder path, uint length, uint flags);
     [DllImport("kernel32.dll")]
     static extern bool DeviceIoControl(SafeFileHandle file, uint code, byte[] input, int inputSize,
                                        [Out] byte[] result, int size, out int returned, IntPtr overlapped);
@@ -167,6 +169,20 @@ internal sealed class Device
     {
         Require(GetVolume(Root) == Volume && UsbNumber(Root) == Number, "盘符对应的设备已变化，操作已取消。");
         return Controller();
+    }
+
+    // 盘符下的目录可能是指向其他磁盘的联接点。按实际卷标识确认后才操作文档。
+    internal void ValidateFile(string path)
+    {
+        Validate();
+        using (var h = CreateFile(path, 0, 7, IntPtr.Zero, 3, 0, IntPtr.Zero))
+        {
+            var resolved = new StringBuilder(32768);
+            uint n = h.IsInvalid ? 0 : GetFinalPathNameByHandle(h, resolved, (uint)resolved.Capacity, 1);
+            Require(n > 0 && n < resolved.Capacity &&
+                resolved.ToString().StartsWith(Volume, StringComparison.OrdinalIgnoreCase),
+                "无法确认文件属于这个 USB 盘，请先手动保存并关闭。");
+        }
     }
 
     internal bool Eject()
