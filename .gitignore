@@ -1,0 +1,15 @@
+# Local installation helpers and build output
+/Install.ps1
+/Uninstall.ps1
+/dist/
+/bin/
+/obj/
+*.exe
+*.pdb
+*.zip
+*.user
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
